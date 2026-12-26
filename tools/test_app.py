@@ -52,6 +52,8 @@ def main() -> None:
         assert "477" in body
         assert "开始全部复习" in body
         assert "每日目标" not in body
+        assert page.locator(".exam-banner").count() == 1
+        assert page.locator(".exam-banner").get_attribute("href") == "./exam/"
         page.screenshot(path=str(SHOTS / "01-home.png"), full_page=True)
         print("home ok")
 

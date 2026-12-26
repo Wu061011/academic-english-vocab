@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f7f4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="期末模拟卷">
+<title>给排水学术英语 · 期末模拟卷与答案</title>
+<style>
+  :root {
+    --bg: #f2f7f4; --surface: #fffefb; --ink: #132d28; --soft: #2f4a44;
+    --muted: #6a8079; --faint: #96a8a1; --line: #dce8e2;
+    --accent: #0b7668; --deep: #075a51; --mist: #edf8f4; --gold: #b1791d;
+    --danger: #b94a4a; --shadow: 0 18px 44px rgba(19,55,47,.09);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+    background: radial-gradient(820px 560px at 8% -10%, #dff1e9 0%, rgba(223,241,233,0) 68%),
+                radial-gradient(680px 500px at 100% 4%, #e7f0e3 0%, rgba(231,240,227,0) 64%), var(--bg);
+    -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  }
+  main { width: min(100%, 760px); margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 18px calc(34px + env(safe-area-inset-bottom)); }
+  .back { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 18px; color: var(--accent); font-size: 12.5px; font-weight: 600; text-decoration: none; }
+  .eyebrow { color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: .2em; }
+  h1 { margin: 7px 0 6px; font-family: "New York", Georgia, serif; font-size: clamp(27px, 7.4vw, 36px); line-height: 1.12; letter-spacing: -.02em; }
+  .sub { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+  .hero {
+    margin-top: 16px; padding: 19px; border-radius: 24px; color: #fff;
+    background: linear-gradient(148deg, #0d8071 0%, #0a6a5e 48%, #074d48 100%);
+    box-shadow: 0 22px 48px rgba(7,82,74,.23);
+  }
+  .hero .kicker { color: rgba(255,255,255,.72); font-size: 10px; font-weight: 700; letter-spacing: .14em; }
+  .hero .big { margin-top: 4px; font-family: "New York", Georgia, serif; font-size: 31px; font-weight: 700; line-height: 1.15; }
+  .hero p { margin: 6px 0 0; color: rgba(255,255,255,.78); font-size: 11.5px; line-height: 1.6; }
+  .hero .btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-top: 14px; padding: 12px 14px; border-radius: 13px;
+    background: #f3fffb; color: var(--deep); font-size: 13.5px; font-weight: 700; text-decoration: none;
+  }
+  .hero .btn span { font-size: 11px; font-weight: 500; opacity: .7; }
+  .hero .btn + .btn { margin-top: 8px; background: rgba(255,255,255,.13); color: #fff; border: 1px solid rgba(255,255,255,.22); }
+  .hero .btn + .btn span { opacity: .75; }
+  .section-title { display: flex; justify-content: space-between; align-items: baseline; margin: 23px 2px 9px; }
+  .section-title h2 { margin: 0; font-size: 15.5px; }
+  .section-title span { color: var(--muted); font-size: 11px; }
+  .cards { display: grid; gap: 9px; }
+  a.card {
+    display: grid; grid-template-columns: 42px 1fr 18px; align-items: center; gap: 10px;
+    padding: 13px 12px; border: 1px solid var(--line); border-radius: 17px;
+    background: var(--surface); color: inherit; text-decoration: none; box-shadow: 0 2px 10px rgba(19,55,47,.035);
+  }
+  a.card:active { transform: scale(.992); }
+  .card-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; font-family: Georgia, serif; font-weight: 700; font-size: 17px; }
+  .ic-a { background: var(--mist); color: var(--accent); }
+  .ic-b { background: #fbf1dd; color: var(--gold); }
+  .ic-c { background: #e8eefb; color: #386397; }
+  .card strong { display: block; font-size: 13.5px; }
+  .card small { display: block; margin-top: 2px; color: var(--muted); font-size: 10.5px; line-height: 1.45; }
+  .chev { color: var(--faint); font-size: 19px; text-align: right; }
+  .structure {
+    margin-top: 9px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 17px; background: var(--surface);
+  }
+  .structure h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--deep); }
+  .rows { display: grid; gap: 5px; }
+  .row { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 5px; border-bottom: 1px dashed #e1ebe6; font-size: 11.5px; }
+  .row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .row b { color: var(--accent); font-weight: 650; }
+  .row span { color: var(--muted); white-space: nowrap; }
+  .tips {
+    margin-top: 14px; padding: 14px 15px; border-radius: 17px; border: 1px solid var(--line);
+    background: rgba(255,254,251,.62); color: var(--muted); font-size: 11.5px; line-height: 1.75;
+  }
+  .tips strong { color: var(--accent); }
+  .foot { margin-top: 20px; color: var(--faint); font-size: 10.5px; text-align: center; line-height: 1.7; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../">← 返回背单词</a>
+  <div class="eyebrow">ACADEMIC ENGLISH · FINAL EXAM KIT</div>
+  <h1>期末模拟卷与答案</h1>
+  <p class="sub">严格按 <strong>final exam structure</strong> 的 7 大题型、100 分配分整理；先完整做一遍模拟卷，再对答案与解析。</p>
+
+  <section class="hero">
+    <div class="kicker">100 分 · 7 大题型</div>
+    <div class="big">给排水学术英语<br>期末模拟卷</div>
+    <p>词汇配对 20 · 学术阅读 20 · 语法 15 · 英译汉 10 · 摘要结构 10 · 简答 16 · 图表 9。建议用时 120 分钟。</p>
+    <a class="btn" href="mock-exam.pdf" target="_blank" rel="noopener">打开模拟卷 PDF <span>先做，不看答案 →</span></a>
+    <a class="btn" href="mock-exam-answers.pdf" target="_blank" rel="noopener">打开答案与解析 PDF <span>做完再对 →</span></a>
+  </section>
+
+  <div class="section-title"><h2>配套资料</h2><span>iPhone 可直接打开 PDF</span></div>
+  <div class="cards">
+    <a class="card" href="exam-distill.pdf" target="_blank" rel="noopener">
+      <span class="card-icon ic-a">Aa</span>
+      <span><strong>考前速记 · 卷型与高频考点</strong><small>3 页：25 道简答一句话答案、摘要模板、语法/翻译最后一眼</small></span>
+      <span class="chev">›</span>
+    </a>
+    <a class="card" href="short-answer-answers.pdf" target="_blank" rel="noopener">
+      <span class="card-icon ic-b">25</span>
+      <span><strong>Short Answer Questions 答案</strong><small>对应原始 work sheet：25 题英文参考答案 + 中文得分点 + 关键词</small></span>
+      <span class="chev">›</span>
+    </a>
+    <a class="card" href="abstract-reading-answers.pdf" target="_blank" rel="noopener">
+      <span class="card-icon ic-c">T/F</span>
+      <span><strong>Abstract Reading 答案与解析</strong><small>Abstract 1/2 判断 + 填空答案与原文证据；Abstract 3 五句摘要范文</small></span>
+      <span class="chev">›</span>
+    </a>
+  </div>
+
+  <div class="section-title"><h2>配分一览</h2><span>严格对齐老师截图</span></div>
+  <div class="structure">
+    <h3>Final Exam Structure · 100 分</h3>
+    <div class="rows">
+      <div class="row"><b>1. Match words with definitions</b><span>20 × 1 = 20</span></div>
+      <div class="row"><b>2. Academic Reading</b><span>10 T/F + 10 填空 = 20</span></div>
+      <div class="row"><b>3. Academic grammar MC</b><span>15 × 1 = 15</span></div>
+      <div class="row"><b>4. Translation (E→C)</b><span>5 × 2 = 10</span></div>
+      <div class="row"><b>5. Abstract structure reading</b><span>10</span></div>
+      <div class="row"><b>6. Short answer questions</b><span>8 × 2 = 16</span></div>
+      <div class="row"><b>7. Diagram labelling</b><span>9 × 1 = 9</span></div>
+    </div>
+  </div>
+
+  <div class="tips">
+    <strong>用法建议：</strong>先限时 120 分钟做完模拟卷（不查词典），再用「答案与解析」算客观题 64 分；Section 4 翻译与 Section 6 简答按关键词自评。错得最多的一类，回到背单词 App 的错词本或对应章节再刷一遍。
+  </div>
+  <div class="foot">PDF 由本地 HTML 生成 · 答案依据课件与两份 work sheet 原文 · 不是官方试卷</div>
+</main>
+</body>
+</html>

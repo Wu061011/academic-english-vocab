@@ -744,6 +744,15 @@
         <div class="note-kicker">考前模式</div>
         <p>不设每日上限。「开始全部复习」会把全部 ${c.total} 张按课程顺序一次排好，一路评分即可；卡住的词会进错词本，再用拼写挑战和选择测验补漏。</p>
       </section>
+
+      <a class="exam-banner" href="./exam/">
+        <span>
+          <span class="note-kicker">FINAL EXAM KIT</span>
+          <strong>100 分期末模拟卷</strong>
+          <span>7 大题型 · 答案与解析 · 考前速记</span>
+        </span>
+        <span class="exam-arrow">→</span>
+      </a>
     </main>${bottomNav('home')}`;
   }
 

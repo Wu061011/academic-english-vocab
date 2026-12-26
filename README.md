@@ -10,6 +10,17 @@
 - 首页「开始全部复习」会一次排入 **全部 477 张**，不设每日上限；中途退出会保存位置，回来点“继续上次复习”。
 - 学习进度只保存在当前 iPhone 的 Safari 本地，不跨设备同步。
 
+## 期末模拟卷与答案
+
+- 线上入口：**https://wu061011.github.io/academic-english-vocab/exam/**
+- 内容：
+  - `期末模拟卷（100 分）`：严格按 7 大题型（词汇配对 20 / 阅读 20 / 语法 15 / 英译汉 10 / 摘要结构 10 / 简答 16 / 图表 9）
+  - `答案与解析`：客观题答案 + 主观题得分点 + 阅读证据
+  - `考前速记`：3 页卷型策略 + 25 道简答一句话答案 + 摘要模板 + 语法/翻译高频点
+  - `Short Answer Questions 答案`：原始 work sheet 25 题英文参考答案与中文得分点
+  - `Abstract Reading 答案`：Abstract 1/2 判断 + 填空答案与原文证据，Abstract 3 五句摘要范文
+- App 首页底部已有「100 分期末模拟卷」入口。
+
 ## 词库规模
 
 - **477 张词卡**
@@ -62,6 +73,7 @@ academic-english-vocab/
 │   ├── extra_entries.json    # 248 术语 + 24 短语
 │   └── raw_pages.json        # 366 页原始文本
 ├── assets/icons/             # iOS / PWA 图标
+├── exam/                     # 期末模拟卷入口 + 5 份 PDF（卷/答案解析/速记/两份 work sheet 答案）
 ├── tools/                    # 提取、清洗、生成、图标、测试脚本
 ├── previews/                 # 手机尺寸界面截图
 ├── server.py                 # 局域网服务器 + 二维码页
