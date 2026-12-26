@@ -49,7 +49,7 @@ def main() -> None:
             check_no_overflow(page, f"{label} stats")
             page.locator(".nav-item[data-tab='home']").click()
             page.wait_for_selector(".hero-card")
-            page.locator("[data-action='start-daily']").click()
+            page.locator("[data-action='start-all']").click()
             page.wait_for_selector(".flashcard")
             check_no_overflow(page, f"{label} flashcard")
             page.locator(".reveal-btn").click()

@@ -20,7 +20,7 @@ def main() -> None:
         page.goto((ROOT / "index.html").as_uri() + "#/home", wait_until="load")
         page.wait_for_selector(".hero-card")
         assert "477" in page.locator("body").inner_text()
-        page.locator("[data-action='start-daily']").click()
+        page.locator("[data-action='start-all']").click()
         page.wait_for_selector(".flashcard")
         page.locator(".reveal-btn").click()
         page.wait_for_selector(".flash-meaning")

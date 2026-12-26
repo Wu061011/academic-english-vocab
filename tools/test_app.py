@@ -50,13 +50,17 @@ def main() -> None:
         body = page.locator("body").inner_text()
         assert "给排水学术英语" in body
         assert "477" in body
-        assert "开始今日学习" in body
+        assert "开始全部复习" in body
+        assert "每日目标" not in body
         page.screenshot(path=str(SHOTS / "01-home.png"), full_page=True)
         print("home ok")
 
-        # 2. Start daily, reveal, rate one card, save & exit
-        page.locator("[data-action='start-daily']").click()
+        # 2. Start all-card review, reveal, rate one card, save & exit
+        page.locator("[data-action='start-all']").click()
         page.wait_for_selector(".flashcard")
+        full_state = srs_state(page)
+        assert len(full_state["session"]["queue"]) == 477, len(full_state["session"]["queue"])
+        assert full_state["session"]["source"] == "all"
         first_term = page.locator(".flash-term").inner_text()
         assert page.locator("[data-action='reveal-card']").count() >= 1
         page.locator(".reveal-btn").click()
@@ -71,16 +75,16 @@ def main() -> None:
         # exit and verify resume card on home
         page.locator("[data-action='exit-study']").first.click()
         page.wait_for_selector(".hero-card")
-        assert "继续上次学习" in page.locator("body").inner_text()
-        assert "2 / 20" in page.locator("body").inner_text()
+        assert "继续上次复习" in page.locator("body").inner_text()
+        assert "2 / 477" in page.locator("body").inner_text()
         page.screenshot(path=str(SHOTS / "03-home-resume.png"), full_page=True)
-        print("daily flashcard + resume ok:", first_term)
+        print("all-card flashcard + resume ok:", first_term)
 
-        # 3. Resume, verify revealed card restored, exit again
+        # 3. Resume, verify the full-review queue continues, exit again
         page.locator("[data-action='resume-session']").click()
         page.wait_for_selector(".flashcard")
         assert page.locator(".flash-term").count() == 1
-        assert page.locator(".study-heading").inner_text().replace("\n", " ").strip().startswith("今日学习")
+        assert page.locator(".study-heading").inner_text().replace("\n", " ").strip().startswith("全部复习")
         page.locator("[data-action='exit-study']").first.click()
         page.wait_for_selector(".hero-card")
 
@@ -191,12 +195,11 @@ def main() -> None:
         # 8. Stats + settings
         page.locator(".nav-item[data-tab='stats']").click()
         page.wait_for_selector(".stat-grid")
-        assert "词卡构成" in page.locator("body").inner_text()
-        assert "拼写练习" in page.locator("body").inner_text()
+        stats_text = page.locator("body").inner_text()
+        assert "词卡构成" in stats_text
+        assert "拼写练习" in stats_text
+        assert "每日目标" not in stats_text
         assert page.locator(".spell-progress-card").count() == 1
-        page.locator("[data-action='set-goal'][data-goal='30']").click()
-        page.wait_for_timeout(100)
-        assert srs_state(page)["settings"]["dailyGoal"] == 30
         page.locator("[data-action='toggle-speech']").click()
         page.wait_for_timeout(100)
         assert srs_state(page)["settings"]["speech"] is False

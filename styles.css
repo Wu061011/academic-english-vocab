@@ -266,6 +266,7 @@ a { color: inherit; }
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
 }
 .hero-card .text-btn { display: block; margin: 9px auto 0; color: rgba(255, 255, 255, 0.72); position: relative; z-index: 1; }
+.hero-footnote { position: relative; z-index: 1; margin-top: 9px; text-align: center; color: rgba(255, 255, 255, 0.62); font-size: 10.5px; }
 
 .quick-grid {
   display: grid;

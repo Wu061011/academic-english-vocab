@@ -37,10 +37,9 @@
 
   function defaultStore() {
     return {
-      version: 1,
+      version: 2,
       cards: {},
-      daily: {},
-      settings: { dailyGoal: 20, speech: true },
+      settings: { speech: true },
       session: null
     };
   }
@@ -52,12 +51,15 @@
       if (!raw) return base;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return base;
+      let session = parsed.session && typeof parsed.session === 'object' ? parsed.session : null;
+      // Exam mode no longer has daily sessions: drop an old daily queue.
+      if (session && (session.source === 'daily' || session.title === '今日学习')) session = null;
+      const settings = { speech: parsed.settings && parsed.settings.speech !== false };
       return {
-        version: 1,
+        version: 2,
         cards: parsed.cards && typeof parsed.cards === 'object' ? parsed.cards : {},
-        daily: parsed.daily && typeof parsed.daily === 'object' ? parsed.daily : {},
-        settings: Object.assign(base.settings, parsed.settings || {}),
-        session: parsed.session && typeof parsed.session === 'object' ? parsed.session : null
+        settings,
+        session
       };
     } catch (_) {
       return base;
@@ -66,39 +68,11 @@
 
   function saveStore() {
     try {
-      // Keep the daily log small.
-      const keys = Object.keys(store.daily).sort();
-      if (keys.length > 60) {
-        for (const key of keys.slice(0, keys.length - 60)) delete store.daily[key];
-      }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
     } catch (_) { /* private mode / quota: app still works for this session */ }
   }
 
   let store = loadStore();
-
-  function todayKey() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
-  function todayEntry(create) {
-    const key = todayKey();
-    if (!store.daily[key] && create) store.daily[key] = { count: 0, ids: {} };
-    return store.daily[key] || { count: 0, ids: {} };
-  }
-
-  function todayCount() {
-    return todayEntry(false).count || 0;
-  }
-
-  function recordStudy(id) {
-    const entry = todayEntry(true);
-    if (!entry.ids[id]) {
-      entry.ids[id] = 1;
-      entry.count = (entry.count || 0) + 1;
-    }
-  }
 
   function ensureCard(id) {
     if (!store.cards[id]) {
@@ -259,25 +233,6 @@
     return { seen, due, mastered, newCount, mistakes, starred, total: WORDS.length };
   }
 
-  function dailyPlan() {
-    const goal = Math.max(1, Number(store.settings.dailyGoal) || 20);
-    const doneToday = todayCount();
-    const remainingNew = Math.max(0, goal - doneToday);
-    const maxTotal = Math.min(30, Math.max(10, goal));
-    const now = Date.now();
-    const due = WORDS
-      .filter(w => { const c = cardOf(w.id); return c && c.seen > 0 && c.due <= now; })
-      .sort((a, b) => cardOf(a.id).due - cardOf(b.id).due)
-      .map(w => w.id);
-    const fresh = WORDS.filter(w => !isSeen(w.id)).map(w => w.id);
-    const ids = [];
-    for (const id of due) if (ids.length < maxTotal) ids.push(id);
-    const freshSlots = Math.min(remainingNew, maxTotal - ids.length);
-    for (const id of fresh.slice(0, freshSlots)) ids.push(id);
-    const goalDone = doneToday >= goal;
-    return { ids, due: due.length, fresh: fresh.length, remainingNew, goal, doneToday, goalDone, maxTotal };
-  }
-
   function isResumable() {
     const s = store.session;
     return !!(s && !s.finished && Array.isArray(s.queue) && s.index < s.queue.length);
@@ -328,7 +283,6 @@
       c.mistake = false;
       c.correct = (c.correct || 0) + 1;
     }
-    recordStudy(id);
     saveStore();
   }
 
@@ -353,7 +307,6 @@
       c.status = 'learning';
       c.mistake = true;
     }
-    recordStudy(id);
     saveStore();
   }
 
@@ -448,7 +401,6 @@
     if (!cleanIds.length) { toast('没有可学习的词卡'); return; }
     let queue = cleanIds.slice();
     if (type === 'quiz' || type === 'spelling') queue = shuffle(queue).slice(0, 10);
-    else if (source !== 'daily' && source !== 'mistakes' && source !== 'starred') queue = queue.slice(0, 30);
     const session = Object.assign({
       type, title, source,
       queue,
@@ -472,7 +424,7 @@
     window.scrollTo(0, 0);
   }
 
-  function startDaily(force) {
+  function startAllReview(force) {
     if (!force && isResumable()) {
       ui.tab = 'study';
       if (location.hash !== '#/study') setHash('#/study', true);
@@ -480,12 +432,7 @@
       window.scrollTo(0, 0);
       return;
     }
-    const plan = dailyPlan();
-    if (!plan.ids.length) {
-      startSession('flashcard', shuffle(WORDS.map(w => w.id)).slice(0, 10), '自由复习', 'random');
-      return;
-    }
-    startSession('flashcard', plan.ids, '今日学习', 'daily');
+    startSession('flashcard', WORDS.map(w => w.id), '全部复习', 'all');
   }
 
   function startRandom() {
@@ -540,7 +487,7 @@
     });
   }
 
-  function startFiltered(type, filter, limit) {
+  function startFiltered(type, filter) {
     const f = filter || ui.library;
     const q = String(f.query || '').trim().toLowerCase();
     let pool = WORDS.filter(w => {
@@ -551,7 +498,7 @@
       return haystack.includes(q);
     }).map(w => w.id);
     if (!pool.length) { toast('当前筛选下没有词卡'); return; }
-    pool = shuffle(pool).slice(0, limit || 30);
+    pool = shuffle(pool);
     const title = f.chapter && f.chapter !== 'all' ? `第 ${f.chapter} 章练习` : '筛选词卡练习';
     if (type === 'quiz') startSession('quiz', pool, title + ' · 测验', 'filter', { filter: Object.assign({}, f, { type: 'quiz' }) });
     else if (type === 'spelling') startSession('spelling', pool, title + ' · 拼写', 'filter', { filter: Object.assign({}, f, { type: 'spelling' }) });
@@ -600,14 +547,14 @@
 
   function retrySession() {
     const s = store.session;
-    if (!s) { startDaily(true); return; }
+    if (!s) { startAllReview(true); return; }
     const type = s.type, source = s.source, filter = s.filter || null;
-    if (source === 'daily') startDaily(true);
+    if (source === 'all' || source === 'daily') startAllReview(true);
     else if (source === 'mistakes') startMistakes();
     else if (source === 'starred') startStarred();
     else if (source === 'quiz') startQuiz();
     else if (source === 'spelling') startSpelling();
-    else if (source === 'filter' && filter) startFiltered(type, filter, 30);
+    else if (source === 'filter' && filter) startFiltered(type, filter);
     else if (source === 'single-spell') startSingleSpelling(s.queue[0]);
     else if (source === 'single') exitStudy();
     else startRandom();
@@ -715,24 +662,20 @@
 
   function renderHome() {
     const c = counts();
-    const plan = dailyPlan();
     const resume = isResumable();
-    const pct = Math.min(100, Math.round((plan.doneToday / plan.goal) * 100));
+    const pct = c.total ? Math.min(100, Math.round((c.seen / c.total) * 100)) : 0;
     const resumeProgress = resume ? Math.min(store.session.index + 1, store.session.queue.length) : 0;
     const chapters = chapterStats();
 
     const primary = resume
       ? `<button class="btn primary wide" type="button" data-action="resume-session">
-          <span>继续上次学习</span><small>${resumeProgress} / ${store.session.queue.length}</small>
+          <span>继续上次复习</span><small>${resumeProgress} / ${store.session.queue.length}</small>
         </button>
-        <button class="text-btn center" type="button" data-action="restart-daily">重新开始今日学习</button>`
-      : plan.ids.length
-        ? `<button class="btn primary wide" type="button" data-action="start-daily">
-            <span>开始今日学习</span><small>${plan.ids.length} 张</small>
-          </button>`
-        : `<button class="btn primary wide" type="button" data-action="start-random">
-            <span>今日目标已完成 · 自由复习</span><small>10 张</small>
-          </button>`;
+        <button class="text-btn center" type="button" data-action="restart-all">重新开始全部复习（${c.total} 张）</button>`
+      : `<button class="btn primary wide" type="button" data-action="start-all">
+          <span>开始全部复习</span><small>${c.total} 张</small>
+        </button>
+        <div class="hero-footnote">不设每日上限 · 一次排完全部 ${c.total} 张</div>`;
 
     const chapterRows = chapters.map(ch => {
       const p = ch.total ? Math.round((ch.learned / ch.total) * 100) : 0;
@@ -761,9 +704,9 @@
       <section class="hero-card">
         <div class="hero-top">
           <div>
-            <div class="kicker">今日学习</div>
-            <div class="hero-count"><span>${plan.doneToday}</span><small>/ ${plan.goal}</small></div>
-            <div class="hero-sub">${plan.due ? `到期复习 ${plan.due} 张` : '暂无到期复习'} · 未学 ${c.newCount} 张</div>
+            <div class="kicker">考前全部复习</div>
+            <div class="hero-count"><span>${c.seen}</span><small>/ ${c.total}</small></div>
+            <div class="hero-sub">未学 ${c.newCount} 张 · 已掌握 ${c.mastered} 张 · 错词 ${c.mistakes} 张</div>
           </div>
           <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
         </div>
@@ -798,8 +741,8 @@
       </section>
 
       <section class="note-card">
-        <div class="note-kicker">学习建议</div>
-        <p>每天先清掉“到期复习”，再学新词；学完后用「选择测验」检查一次，错的词会自动进入错词本。</p>
+        <div class="note-kicker">考前模式</div>
+        <p>不设每日上限。「开始全部复习」会把全部 ${c.total} 张按课程顺序一次排好，一路评分即可；卡住的词会进错词本，再用拼写挑战和选择测验补漏。</p>
       </section>
     </main>${bottomNav('home')}`;
   }
@@ -878,7 +821,7 @@
       </div>
 
       ${hasFilter ? `<div class="filter-actions">
-        <button class="btn soft small" type="button" data-action="practice-filter" data-type="flashcard">卡片练当前 ${Math.min(30, filteredCount)} 词</button>
+        <button class="btn soft small" type="button" data-action="practice-filter" data-type="flashcard">卡片练当前 ${filteredCount} 词</button>
         <button class="btn soft small" type="button" data-action="practice-filter" data-type="quiz">测验当前 10 词</button>
       </div>` : ''}
 
@@ -970,8 +913,8 @@
       <section class="stat-grid">
         <div class="stat-card"><span>已学</span><strong>${c.seen}<small> / ${c.total}</small></strong><i>${pct}%</i></div>
         <div class="stat-card"><span>已掌握</span><strong>${c.mastered}</strong><i>${masteredPct}%</i></div>
-        <div class="stat-card"><span>待复习</span><strong>${c.due}</strong><i>到期</i></div>
-        <div class="stat-card"><span>错词</span><strong>${c.mistakes}</strong><i>收藏 ${c.starred}</i></div>
+        <div class="stat-card"><span>错词</span><strong>${c.mistakes}</strong><i>当前错词</i></div>
+        <div class="stat-card"><span>收藏</span><strong>${c.starred}</strong><i>已标星</i></div>
       </section>
 
       <section class="block">
@@ -1017,17 +960,11 @@
       <section class="block settings-block">
         <div class="block-head"><h2>学习设置</h2></div>
         <div class="setting-row">
-          <div><strong>每日目标</strong><span>按“今天学过的不同词卡”计数</span></div>
-          <div class="goal-chips">
-            ${[10, 20, 30, 50].map(g => `<button class="chip ${Number(store.settings.dailyGoal) === g ? 'active' : ''}" type="button" data-action="set-goal" data-goal="${g}">${g}</button>`).join('')}
-          </div>
-        </div>
-        <div class="setting-row">
           <div><strong>自动朗读</strong><span>点击单词旁的喇叭，用 iOS 英文语音朗读</span></div>
           <button class="switch ${store.settings.speech ? 'on' : ''}" type="button" role="switch" aria-checked="${store.settings.speech ? 'true' : 'false'}" data-action="toggle-speech"><i></i></button>
         </div>
         <div class="setting-row danger-row">
-          <div><strong>重置学习进度</strong><span>清除已学、错词、收藏和未完成的学习轮次</span></div>
+          <div><strong>重置学习进度</strong><span>清除已学、错词、收藏和未完成的复习轮次</span></div>
           <button class="btn ghost small" type="button" data-action="ask-reset">重置</button>
         </div>
       </section>
@@ -1374,15 +1311,6 @@
     toast(c.starred ? '已收藏' : '已取消收藏');
   }
 
-  function setGoal(goal) {
-    const g = Number(goal);
-    if (![10, 20, 30, 50].includes(g)) return;
-    store.settings.dailyGoal = g;
-    saveStore();
-    render();
-    toast(`每日目标已设为 ${g} 张`);
-  }
-
   function toggleSpeech() {
     store.settings.speech = !store.settings.speech;
     saveStore();
@@ -1571,7 +1499,6 @@
       toast('错词本已清空');
     } else if (c.confirmAction === 'reset-progress') {
       store.cards = {};
-      store.daily = {};
       store.session = null;
       saveStore();
       ui.library = { query: '', kind: 'all', chapter: 'all' };
@@ -1599,14 +1526,14 @@
         closeSheet(false);
         openChapter(el.dataset.chapter);
         break;
-      case 'start-daily':
-        startDaily(false);
+      case 'start-all':
+        startAllReview(false);
         break;
-      case 'restart-daily':
-        startDaily(true);
+      case 'restart-all':
+        startAllReview(true);
         break;
       case 'resume-session':
-        if (isResumable()) startDaily(false);
+        if (isResumable()) startAllReview(false);
         break;
       case 'shuffle-random':
         startSession('flashcard', [WORDS[Math.floor(Math.random() * WORDS.length)].id], '随机一张', 'random');
@@ -1733,9 +1660,6 @@
       case 'retry-session':
         retrySession();
         break;
-      case 'set-goal':
-        setGoal(el.dataset.goal);
-        break;
       case 'toggle-speech':
         toggleSpeech();
         break;
@@ -1743,7 +1667,7 @@
         openConfirm('清空错词本？', '所有词卡的“错词”标记会被清除，学习进度和收藏不受影响。', '清空', 'clear-mistakes');
         break;
       case 'ask-reset':
-        openConfirm('重置学习进度？', '已学记录、错词、收藏和未完成的学习轮次都会被清除；每日目标和朗读设置保留。这个操作不能撤销。', '确认重置', 'reset-progress');
+        openConfirm('重置学习进度？', '已学记录、错词、收藏和未完成的复习轮次都会被清除；朗读设置保留。这个操作不能撤销。', '确认重置', 'reset-progress');
         break;
       default:
         break;
