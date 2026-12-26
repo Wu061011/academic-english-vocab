@@ -1,0 +1,32 @@
+{
+  "name": "给排水学术英语 · 背单词",
+  "short_name": "水务词汇",
+  "description": "给排水学术英语词汇学习应用：477 张词卡、间隔复习、选择测验、拼写挑战、错词本与离线使用。",
+  "lang": "zh-CN",
+  "start_url": "./index.html#/home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f2f7f4",
+  "theme_color": "#0b7668",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

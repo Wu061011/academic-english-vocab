@@ -1,0 +1,16 @@
+.DS_Store
+__pycache__/
+*.pyc
+phone-access.html
+tools/counts.py
+tools/extra_review.txt
+tools/inspect_chars.py
+tools/non_nw_candidates.txt
+tools/nw_raw.txt
+tools/nw_review.txt
+tools/nw_stats.py
+tools/page_map.txt
+tools/pos_lines.py
+tools/pos_lines.txt
+tools/qa_nw.py
+tools/scan_terms.py

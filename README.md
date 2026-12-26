@@ -1,0 +1,85 @@
+# 给排水学术英语 · 背单词
+
+把 `Acadamic english lessons.pdf` 的 366 页课件蒸馏成一套可在 iPhone 上使用的背单词 PWA。
+
+## 词库规模
+
+- **477 张词卡**
+  - **205 个核心词**：来自 105 张 `New Words and Expressions` 课件（100 张双词 + 5 张单词），保留词性、中英文释义、英文例句、中文翻译与 PDF 页码
+  - **248 个术语**：来自标准体系、水质指标、水处理工艺、污泥处理、科研写作等课件表格与术语页
+  - **24 条短语 / 学术句式**：对比词、顺序标记、数据描述、模糊限制语、摘要与引用表达
+- 覆盖第 1–7 章、20 个小节；每张卡都带 `PDF 页码 + 小节` 来源
+
+## 功能
+
+- **卡片学习**：点击翻面 → 中文释义、英文定义、双语例句 → 四档评分（不认识 / 模糊 / 认识 / 熟悉）
+- **间隔复习**：按评分自动安排 10 分钟、1 天、3 天或更长的下次复习时间；`localStorage` 本地保存
+- **选择测验**：英→中 / 中→英 四选一，10 题一轮，即时判分与解析，答错自动进入错词本
+- **拼写训练**：听英文发音（iOS 语音）+ 看中文/英文定义写英文；支持逐字母提示、逐字母核对（绿色=拼对）、查看答案；词卡背面与词卡详情都能直接打开“拼写这张”单卡练习，并统计拼写正确率
+- **词库检索**：按英文、中文、例句搜索；按核心词 / 术语 / 短语与章节筛选；可只练当前筛选结果
+- **错词本与收藏**：动态错词本、星标收藏、一键复习
+- **学习统计**：每日目标、章节进度、词卡构成、朗读开关、重置进度
+- **PWA / iPhone**：可添加到主屏幕；HTTPS 或 localhost 下支持 Service Worker 离线打开；支持 iOS 英文语音朗读
+- **本地 / 局域网**：自带 `server.py`，双击 `.command` 即可在 iPhone 扫码打开
+
+## 快速开始
+
+### Mac 上使用
+
+双击 `启动背单词.command`，会自动启动本地服务器并打开浏览器。
+
+### iPhone 使用（同一 Wi‑Fi）
+
+1. 双击 `手机访问.command`。
+2. Mac 上会打开一个二维码页面。
+3. 用 iPhone 相机扫码 → Safari 打开。
+4. 点 Safari 底部「分享」→「添加到主屏幕」。
+
+关闭终端窗口即停止本机服务。若 macOS 弹出防火墙提示，请选择「允许」。
+
+### 直接打开文件
+
+也可以直接双击 `index.html`；但 PWA 离线缓存与添加到主屏幕需要 HTTP(S) 地址。
+
+## 目录
+
+```
+academic-english-vocab/
+├── index.html / app.js / styles.css
+├── manifest.webmanifest / sw.js
+├── data/
+│   ├── vocab.js              # 应用直接加载的词库
+│   ├── vocab.json            # 同一份数据的 JSON
+│   ├── nw_entries.json       # 205 个核心词解析结果
+│   ├── extra_entries.json    # 248 术语 + 24 短语
+│   └── raw_pages.json        # 366 页原始文本
+├── assets/icons/             # iOS / PWA 图标
+├── tools/                    # 提取、清洗、生成、图标、测试脚本
+├── previews/                 # 手机尺寸界面截图
+├── server.py                 # 局域网服务器 + 二维码页
+├── 启动背单词.command
+├── 手机访问.command
+├── README.md
+└── 制作方法.md
+```
+
+## 验证
+
+```bash
+node --check app.js
+node --check sw.js
+node --check data/vocab.js
+python3 -m py_compile server.py
+bash -n *.command
+python3 tools/test_app.py
+```
+
+`tools/test_app.py` 使用 Playwright 在 390×844 的 iPhone 尺寸下验证：首页、卡片翻面与评分、继续上次、词库搜索、词卡详情、单卡拼写弹层（含逐字母核对）、10 题测验、错词本、拼写挑战、拼写统计、统计设置、477 行词库、Service Worker 离线重载。
+
+## 隐私
+
+全部词库与学习进度只保存在当前设备的浏览器里，不上传服务器，不需要账号。
+
+## 发布状态
+
+本地版本已完成；**尚未 push 到 GitHub / 发布 GitHub Pages**。项目根目录已带 `.nojekyll`，可直接作为静态站点发布。建议仓库名：`Wu061011/academic-english-vocab`，发布后地址：`https://wu061011.github.io/academic-english-vocab/`。
