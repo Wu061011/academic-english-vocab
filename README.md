@@ -2,6 +2,14 @@
 
 把 `Acadamic english lessons.pdf` 的 366 页课件蒸馏成一套可在 iPhone 上使用的背单词 PWA。
 
+## 在线使用（iPhone / Mac）
+
+**https://wu061011.github.io/academic-english-vocab/**
+
+- iPhone Safari 打开 → 点底部「分享」→「添加到主屏幕」，之后可以像 App 一样全屏打开，离线也能用。
+- 首页「开始全部复习」会一次排入 **全部 477 张**，不设每日上限；中途退出会保存位置，回来点“继续上次复习”。
+- 学习进度只保存在当前 iPhone 的 Safari 本地，不跨设备同步。
+
 ## 词库规模
 
 - **477 张词卡**
@@ -82,4 +90,7 @@ python3 tools/test_app.py
 
 ## 发布状态
 
-本地版本已完成；**尚未 push 到 GitHub / 发布 GitHub Pages**。项目根目录已带 `.nojekyll`，可直接作为静态站点发布。建议仓库名：`Wu061011/academic-english-vocab`，发布后地址：`https://wu061011.github.io/academic-english-vocab/`。
+- GitHub 仓库：`Wu061011/academic-english-vocab`（public）
+- GitHub Pages：已发布并验证 HTTPS 可访问
+- 线上地址：`https://wu061011.github.io/academic-english-vocab/`
+- 线上验证：首页/脚本/样式/词库/图标均 200；考前模式队列 = 477；Service Worker v2 离线重载成功；无 console error。
