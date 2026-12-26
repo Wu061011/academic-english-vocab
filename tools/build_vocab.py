@@ -60,6 +60,32 @@ def normalize_term(term: str) -> str:
     return term
 
 
+# Active-recall / spelling track for the final exam. Everything else is recognition-only:
+# the learner only needs to recognise the English term and recall its Chinese meaning.
+MUST_TERMS = [
+    # Water & hydrological cycle
+    "Surface Water", "Fresh Water", "Ground water", "Aquifer", "Hydrological cycle",
+    "Evaporation", "Transpiration", "Condensation", "Precipitation",
+    "Runoff", "Infiltration", "Water scarcity", "Water stress", "Water demand", "Water consumption",
+    # Supply system & treatment
+    "Intake structure", "Water treatment plant", "Transmission main",
+    "Distribution main", "Storage facility", "Pump", "Water Meter",
+    "Coagulation", "Coagulant", "Flocculation", "Flocculating agent",
+    "Sedimentation", "Filtration", "Disinfection", "Chlorination",
+    "Pathogen", "Turbidity", "pH", "Alkalinity", "Hardness",
+    "Biogas", "Anaerobic digestion", "Activated sludge", "Aeration", "Sludge",
+    "Primary Treatment", "Secondary Treatment", "Tertiary treatment",
+    # Wastewater collection / processes
+    "Sewage", "Sewer", "Sewerage", "Influent", "Effluent",
+    "Sanitary Sewer", "Storm Sewer", "Manhole", "Bar screens", "Grit chamber",
+    "Primary sedimentation tank", "Aeration tank", "Secondary clarifiers",
+    "Sludge cake", "Dewatering", "Thickening", "Corrosion", "Leak",
+    # Research writing / hedging
+    "IMRAD", "Plagiarism", "Research gap", "Suggests", "Indicates",
+    "May / Might", "Could", "Relatively", "Nutrients", "Irrigation",
+]
+
+
 def main() -> None:
     nw = json.loads(NW_PATH.read_text(encoding="utf-8"))
     extra = json.loads(EXTRA_PATH.read_text(encoding="utf-8"))
@@ -105,6 +131,14 @@ def main() -> None:
             }
         )
 
+    must_keys = {t.lower() for t in MUST_TERMS}
+    vocabulary_terms = {e["term"].lower() for e in vocab}
+    missing_must = sorted(must_keys - vocabulary_terms)
+    if missing_must:
+        raise ValueError(f"MUST_TERMS not found in vocabulary: {missing_must}")
+    for e in vocab:
+        e["tier"] = "must" if e["term"].lower() in must_keys else "recognize"
+
     kind_order = {"core": 0, "term": 1, "phrase": 2}
     vocab.sort(
         key=lambda x: (
@@ -148,6 +182,8 @@ def main() -> None:
             "core": sum(1 for e in vocab if e["kind"] == "core"),
             "term": sum(1 for e in vocab if e["kind"] == "term"),
             "phrase": sum(1 for e in vocab if e["kind"] == "phrase"),
+            "must": sum(1 for e in vocab if e["tier"] == "must"),
+            "recognize": sum(1 for e in vocab if e["tier"] == "recognize"),
             "sections": list(sections.values()),
         },
         "words": vocab,
@@ -161,7 +197,7 @@ def main() -> None:
         encoding="utf-8",
     )
     print(f"Wrote {len(vocab)} entries to {OUT_JSON} and {OUT_JS}")
-    print("counts:", {k: payload["meta"][k] for k in ("total", "core", "term", "phrase")})
+    print("counts:", {k: payload["meta"][k] for k in ("total", "core", "term", "phrase", "must", "recognize")})
     print("chapters:")
     for chapter in sorted(CHAPTER_TITLES):
         c = sum(1 for e in vocab if e["chapter"] == chapter)

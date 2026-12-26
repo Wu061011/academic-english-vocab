@@ -1,7 +1,7 @@
 /* Offline shell for HTTPS / installed PWA use.
    Plain-HTTP LAN access on iPhone does not expose service workers, but the app
    still runs because all data is embedded in data/vocab.js. */
-const CACHE = 'academic-english-vocab-v4';
+const CACHE = 'academic-english-vocab-v5';
 const SHELL = [
   './',
   './index.html',

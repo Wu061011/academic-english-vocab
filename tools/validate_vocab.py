@@ -24,6 +24,12 @@ def main() -> None:
     for kind in ("core", "term", "phrase"):
         if kinds[kind] != meta[kind]:
             errors.append(f"meta {kind} {meta[kind]} != {kinds[kind]}")
+    tiers = Counter(w.get("tier") for w in words)
+    for tier in ("must", "recognize"):
+        if tiers[tier] != meta.get(tier):
+            errors.append(f"meta {tier} {meta.get(tier)} != {tiers[tier]}")
+        if not tiers[tier]:
+            errors.append(f"no cards in tier {tier}")
     ids = [w["id"] for w in words]
     if len(ids) != len(set(ids)):
         errors.append("duplicate ids")
@@ -35,9 +41,11 @@ def main() -> None:
         errors.append("section counts do not sum to total")
 
     for w in words:
-        for field in ("id", "term", "pos", "meaning_zh", "chapter", "section", "chapter_title", "section_title", "kind"):
+        for field in ("id", "term", "pos", "meaning_zh", "chapter", "section", "chapter_title", "section_title", "kind", "tier"):
             if w.get(field) in (None, ""):
                 errors.append(f"{w.get('id')}: empty {field}")
+        if w.get("tier") not in ("must", "recognize"):
+            errors.append(f"{w.get('id')}: bad tier {w.get('tier')}")
         if not (1 <= int(w["page"]) <= 366):
             errors.append(f"{w['id']}: page out of range {w['page']}")
         for field in ("definition_en", "example_en"):
@@ -64,6 +72,7 @@ def main() -> None:
     print(
         f"VOCAB OK: {len(words)} cards = {kinds['core']} core + "
         f"{kinds['term']} terms + {kinds['phrase']} phrases; "
+        f"tier must={tiers['must']} / recognize={tiers['recognize']}; "
         f"{len(meta['sections'])} sections / 7 chapters"
     )
 

@@ -50,8 +50,12 @@ def main() -> None:
         body = page.locator("body").inner_text()
         assert "给排水学术英语" in body
         assert "477" in body
-        assert "开始全部复习" in body
+        assert "全部 477 张一起过" in body
         assert "每日目标" not in body
+        assert page.locator(".track-card.must-track").count() == 1
+        assert page.locator(".track-card.recognize-track").count() == 1
+        assert "74" in page.locator(".track-card.must-track").inner_text()
+        assert "403" in page.locator(".track-card.recognize-track").inner_text()
         assert page.locator(".exam-banner").count() == 1
         assert page.locator(".exam-banner").get_attribute("href") == "./exam/"
         page.screenshot(path=str(SHOTS / "01-home.png"), full_page=True)
@@ -89,6 +93,41 @@ def main() -> None:
         assert page.locator(".study-heading").inner_text().replace("\n", " ").strip().startswith("全部复习")
         page.locator("[data-action='exit-study']").first.click()
         page.wait_for_selector(".hero-card")
+
+        # 3b. Must-memorize track: all-card deck + full spelling deck
+        page.locator("[data-action='start-must-card']").click()
+        page.wait_for_selector(".flashcard")
+        st = srs_state(page)
+        assert len(st["session"]["queue"]) == 74 and st["session"]["source"] == "must-card"
+        page.locator("[data-action='exit-study']").first.click()
+        page.wait_for_selector(".hero-card")
+        page.locator("[data-action='start-must-spell']").click()
+        page.wait_for_selector("#spell-input")
+        st = srs_state(page)
+        assert len(st["session"]["queue"]) == 74
+        assert st["session"]["source"] == "must-spell" and st["session"]["type"] == "spelling"
+        page.locator("[data-action='exit-study']").first.click()
+        page.wait_for_selector(".hero-card")
+
+        # 3c. Recognition track: reveal → known / unknown → resume
+        page.locator("[data-action='start-recognize']").click()
+        page.wait_for_selector(".recognize-card")
+        st = srs_state(page)
+        assert len(st["session"]["queue"]) == 403 and st["session"]["source"] == "recognize"
+        page.locator(".recognize-study .reveal-btn").click()
+        page.wait_for_selector(".recognize-card .flash-meaning")
+        page.screenshot(path=str(SHOTS / "03b-recognize.png"), full_page=True)
+        page.locator("[data-action='recognize-rate'][data-result='known']").click()
+        page.wait_for_timeout(120)
+        st = srs_state(page)
+        assert st["session"]["index"] == 1
+        recog_id = st["session"]["queue"][0]
+        assert st["cards"][recog_id]["recogSeen"] == 1
+        assert st["cards"][recog_id]["recogLastResult"] == "known"
+        page.locator("[data-action='exit-study']").first.click()
+        page.wait_for_selector(".hero-card")
+        assert "2 / 403" in page.locator("body").inner_text()
+        print("must-card + must-spell + recognize ok")
 
         # 4. Library search + star + detail sheet
         page.locator(".nav-item[data-tab='library']").click()
@@ -200,7 +239,9 @@ def main() -> None:
         stats_text = page.locator("body").inner_text()
         assert "词卡构成" in stats_text
         assert "拼写练习" in stats_text
+        assert "复习轨道" in stats_text
         assert "每日目标" not in stats_text
+        assert page.locator(".track-stats-grid").count() == 1
         assert page.locator(".spell-progress-card").count() == 1
         page.locator("[data-action='toggle-speech']").click()
         page.wait_for_timeout(100)
@@ -217,6 +258,16 @@ def main() -> None:
             page.locator(".search-clear").click()
         page.wait_for_timeout(150)
         assert page.locator(".word-row").count() == 477
+        page.locator("[data-action='set-tier'][data-tier='must']").click()
+        page.wait_for_timeout(120)
+        assert page.locator(".word-row").count() == 74
+        page.locator("[data-action='set-tier'][data-tier='recognize']").click()
+        page.wait_for_timeout(120)
+        assert page.locator(".word-row").count() == 403
+        page.locator("[data-action='set-tier'][data-tier='all']").click()
+        page.wait_for_timeout(120)
+        assert page.locator(".word-row").count() == 477
+        print("tier filters 74 / 403 / 477 ok")
         print("full library 477 ok")
 
         # 10. Service worker offline reload (second fresh context)

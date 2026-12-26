@@ -25,7 +25,7 @@
 
   let ui = {
     tab: 'home',
-    library: { query: '', kind: 'all', chapter: 'all' },
+    library: { query: '', kind: 'all', tier: 'all', chapter: 'all' },
     bookTab: 'wrong',
     sheetId: null,
     confirm: null,
@@ -80,6 +80,8 @@
         reps: 0, interval: 0, ease: 2.5, due: 0, lapses: 0,
         seen: 0, correct: 0, wrong: 0, last: 0,
         spellCorrect: 0, spellWrong: 0,
+        recogSeen: 0, recogKnown: 0, recogUnknown: 0,
+        recogLast: 0, recogLastResult: null, recogNeed: false,
         mistake: false, starred: false, status: 'new', lastRating: null
       };
     }
@@ -113,6 +115,38 @@
   function isMastered(id) {
     const c = cardOf(id);
     return !!(c && c.status === 'mastered');
+  }
+
+  function isTouched(id) {
+    const c = cardOf(id);
+    return !!(c && ((c.seen || 0) > 0 || (c.recogSeen || 0) > 0));
+  }
+
+  function recogStats() {
+    let total = 0, seen = 0, known = 0, need = 0;
+    for (const w of WORDS) {
+      if (w.tier !== 'recognize') continue;
+      total++;
+      const c = cardOf(w.id);
+      if (!c || !(c.recogSeen > 0)) continue;
+      seen++;
+      if (c.recogNeed) need++;
+      else if (c.recogLastResult === 'known') known++;
+    }
+    return { total, seen, known, need };
+  }
+
+  function mustStats() {
+    let total = 0, seen = 0, mastered = 0;
+    for (const w of WORDS) {
+      if (w.tier !== 'must') continue;
+      total++;
+      const c = cardOf(w.id);
+      if (!c || !(c.seen > 0)) continue;
+      seen++;
+      if (c.status === 'mastered') mastered++;
+    }
+    return { total, seen, mastered };
   }
 
   /* ---------- helpers ---------- */
@@ -157,8 +191,11 @@
 
   function statusLabel(id) {
     const c = cardOf(id);
-    if (!c || !c.seen) return '未学';
-    return { learning: '学习中', review: '复习中', mastered: '已掌握', new: '未学' }[c.status] || '学习中';
+    if (c && c.seen > 0) {
+      return { learning: '学习中', review: '复习中', mastered: '已掌握', new: '未学' }[c.status] || '学习中';
+    }
+    if (c && c.recogSeen > 0) return c.recogNeed ? '待再认' : '已认识';
+    return '未学';
   }
 
   function formatDays(days) {
@@ -223,9 +260,9 @@
     const now = Date.now();
     for (const w of WORDS) {
       const c = cardOf(w.id);
-      if (!c || !c.seen) { newCount++; continue; }
+      if (!c || ((c.seen || 0) <= 0 && (c.recogSeen || 0) <= 0)) { newCount++; continue; }
       seen++;
-      if (c.due <= now) due++;
+      if ((c.seen || 0) > 0 && c.due <= now) due++;
       if (c.status === 'mastered') mastered++;
       if (c.mistake) mistakes++;
       if (c.starred) starred++;
@@ -393,6 +430,9 @@
   function makeCurrent(session) {
     if (session.type === 'quiz') return makeQuizQuestion(session);
     if (session.type === 'spelling') return makeSpellingQuestion(session);
+    if (session.type === 'recognize') {
+      return { kind: 'recognize', wordId: session.queue[session.index], revealed: false };
+    }
     return makeFlashcard(session);
   }
 
@@ -400,7 +440,9 @@
     const cleanIds = ids.filter(id => BY_ID.has(id));
     if (!cleanIds.length) { toast('没有可学习的词卡'); return; }
     let queue = cleanIds.slice();
-    if (type === 'quiz' || type === 'spelling') queue = shuffle(queue).slice(0, 10);
+    if ((type === 'quiz' || type === 'spelling') && !(extra && extra.noLimit)) {
+      queue = shuffle(queue).slice(0, 10);
+    }
     const session = Object.assign({
       type, title, source,
       queue,
@@ -433,6 +475,27 @@
       return;
     }
     startSession('flashcard', WORDS.map(w => w.id), '全部复习', 'all');
+  }
+
+  function mustIds() {
+    return WORDS.filter(w => w.tier === 'must').map(w => w.id);
+  }
+
+  function recognizeIds() {
+    return WORDS.filter(w => w.tier === 'recognize').map(w => w.id);
+  }
+
+  function startMustCard() {
+    startSession('flashcard', mustIds(), '必背词 · 卡片背', 'must-card');
+  }
+
+  function startMustSpell() {
+    startSession('spelling', mustIds(), '必背词 · 默写', 'must-spell', { noLimit: true });
+  }
+
+  function startRecognition(ids) {
+    const queue = ids && ids.length ? ids : recognizeIds();
+    startSession('recognize', queue, '认识词 · 快速认词', 'recognize');
   }
 
   function startRandom() {
@@ -480,6 +543,7 @@
     const q = f.query.trim().toLowerCase();
     return WORDS.filter(w => {
       if (f.kind !== 'all' && w.kind !== f.kind) return false;
+      if (f.tier && f.tier !== 'all' && w.tier !== f.tier) return false;
       if (f.chapter !== 'all' && String(w.chapter) !== String(f.chapter)) return false;
       if (!q) return true;
       const haystack = [w.term, w.pos, w.meaning_zh, w.definition_en, w.definition_zh, w.example_en, w.example_zh].join(' ').toLowerCase();
@@ -492,6 +556,7 @@
     const q = String(f.query || '').trim().toLowerCase();
     let pool = WORDS.filter(w => {
       if (f.kind && f.kind !== 'all' && w.kind !== f.kind) return false;
+      if (f.tier && f.tier !== 'all' && w.tier !== f.tier) return false;
       if (f.chapter && f.chapter !== 'all' && String(w.chapter) !== String(f.chapter)) return false;
       if (!q) return true;
       const haystack = [w.term, w.meaning_zh, w.definition_en, w.definition_zh, w.example_en, w.example_zh].join(' ').toLowerCase();
@@ -550,6 +615,12 @@
     if (!s) { startAllReview(true); return; }
     const type = s.type, source = s.source, filter = s.filter || null;
     if (source === 'all' || source === 'daily') startAllReview(true);
+    else if (source === 'must-card') startMustCard();
+    else if (source === 'must-spell') startMustSpell();
+    else if (source === 'recognize') {
+      const wrong = (s.wrongIds || []).filter(id => BY_ID.has(id));
+      startRecognition(wrong.length ? wrong : undefined);
+    }
     else if (source === 'mistakes') startMistakes();
     else if (source === 'starred') startStarred();
     else if (source === 'quiz') startQuiz();
@@ -588,7 +659,7 @@
   }
 
   function openChapter(chapter) {
-    ui.library = { query: '', kind: 'all', chapter: String(chapter), section: 'all' };
+    ui.library = { query: '', kind: 'all', tier: 'all', chapter: String(chapter), section: 'all' };
     goTab('library');
   }
 
@@ -641,7 +712,7 @@
   function chapterStats() {
     return CHAPTERS.map(ch => {
       const all = WORDS.filter(w => w.chapter === ch);
-      const learned = all.filter(w => isSeen(w.id)).length;
+      const learned = all.filter(w => isTouched(w.id)).length;
       const mastered = all.filter(w => isMastered(w.id)).length;
       return { chapter: ch, title: chapterTitle(ch), total: all.length, learned, mastered };
     });
@@ -662,6 +733,8 @@
 
   function renderHome() {
     const c = counts();
+    const ms = mustStats();
+    const rs = recogStats();
     const resume = isResumable();
     const pct = c.total ? Math.min(100, Math.round((c.seen / c.total) * 100)) : 0;
     const resumeProgress = resume ? Math.min(store.session.index + 1, store.session.queue.length) : 0;
@@ -673,9 +746,9 @@
         </button>
         <button class="text-btn center" type="button" data-action="restart-all">重新开始全部复习（${c.total} 张）</button>`
       : `<button class="btn primary wide" type="button" data-action="start-all">
-          <span>开始全部复习</span><small>${c.total} 张</small>
+          <span>全部 ${c.total} 张一起过</span><small>不分类 · 按课程顺序</small>
         </button>
-        <div class="hero-footnote">不设每日上限 · 一次排完全部 ${c.total} 张</div>`;
+        <div class="hero-footnote">推荐先走下方轨道：必背 ${ms.total} 张 / 只认 ${rs.total} 张</div>`;
 
     const chapterRows = chapters.map(ch => {
       const p = ch.total ? Math.round((ch.learned / ch.total) * 100) : 0;
@@ -704,13 +777,39 @@
       <section class="hero-card">
         <div class="hero-top">
           <div>
-            <div class="kicker">考前全部复习</div>
+            <div class="kicker">复习总览</div>
             <div class="hero-count"><span>${c.seen}</span><small>/ ${c.total}</small></div>
-            <div class="hero-sub">未学 ${c.newCount} 张 · 已掌握 ${c.mastered} 张 · 错词 ${c.mistakes} 张</div>
+            <div class="hero-sub">必背 ${ms.total} 张 · 只认 ${rs.total} 张 · 未学 ${c.newCount} 张</div>
           </div>
           <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
         </div>
         ${primary}
+      </section>
+
+      <section class="track-grid" aria-label="两条复习轨道">
+        <div class="track-card must-track">
+          <div class="track-head">
+            <span class="track-badge must">必背</span>
+            <strong>${ms.total} 张</strong>
+          </div>
+          <p>要会读、会认、会拼、会写：图表标签 + 简答高频 + 核心工艺词。</p>
+          <div class="track-progress"><span>已学 ${ms.seen} / ${ms.total}</span><span>已掌握 ${ms.mastered}</span></div>
+          <div class="track-actions">
+            <button class="btn primary" type="button" data-action="start-must-card">卡片背</button>
+            <button class="btn soft" type="button" data-action="start-must-spell">默写</button>
+          </div>
+        </div>
+        <div class="track-card recognize-track">
+          <div class="track-head">
+            <span class="track-badge recog">只认</span>
+            <strong>${rs.total} 张</strong>
+          </div>
+          <p>只要看到英文能想起中文，不考拼写；用快速认词刷熟。</p>
+          <div class="track-progress"><span>已认 ${rs.seen} / ${rs.total}</span><span>待再认 ${rs.need}</span></div>
+          <div class="track-actions">
+            <button class="btn primary" type="button" data-action="start-recognize">快速认词</button>
+          </div>
+        </div>
       </section>
 
       <section class="quick-grid" aria-label="快捷练习">
@@ -741,8 +840,8 @@
       </section>
 
       <section class="note-card">
-        <div class="note-kicker">考前模式</div>
-        <p>不设每日上限。「开始全部复习」会把全部 ${c.total} 张按课程顺序一次排好，一路评分即可；卡住的词会进错词本，再用拼写挑战和选择测验补漏。</p>
+        <div class="note-kicker">不要平均用力</div>
+        <p><strong>必背 ${ms.total} 张</strong>要会拼会写：用「卡片背」过一遍，再用「默写」检查拼写；<strong>只认 ${rs.total} 张</strong>只要看到英文能想起中文，用「快速认词」刷熟即可，不考拼写。</p>
       </section>
 
       <a class="exam-banner" href="./exam/">
@@ -766,14 +865,20 @@
     const c = cardOf(w.id);
     const starred = !!(c && c.starred);
     const status = statusLabel(w.id);
+    const tierBadge = w.tier === 'must'
+      ? '<span class="tag must">必背</span>'
+      : '<span class="tag recog">只认</span>';
     const badge = c && c.mistake ? '<span class="tag danger">错词</span>' : '';
-    const statusCls = c && c.seen ? (c.status === 'mastered' ? 'done' : 'learning') : '';
+    const statusCls = c && (c.seen > 0 || c.recogSeen > 0)
+      ? (c.seen > 0 && c.status === 'mastered') || (c.seen <= 0 && c.recogSeen > 0 && !c.recogNeed) ? 'done' : 'learning'
+      : '';
     return `<article class="word-row" data-action="open-sheet" data-id="${esc(w.id)}">
       <button class="star-btn ${starred ? 'on' : ''}" type="button" data-action="toggle-star" data-id="${esc(w.id)}" aria-label="${starred ? '取消收藏' : '收藏'}">${starred ? ICONS.starFill : ICONS.star}</button>
       <div class="word-main">
         <div class="word-line">
           <span class="word-term">${opts && opts.highlight ? highlight(w.term, opts.highlight) : esc(w.term)}</span>
           <span class="pos">${esc(w.pos)}</span>
+          ${tierBadge}
           ${badge}
         </div>
         <div class="word-zh">${opts && opts.highlight ? highlight(w.meaning_zh, opts.highlight) : esc(w.meaning_zh)}</div>
@@ -804,13 +909,15 @@
     const allChapters = CHAPTERS.map(ch => `<option value="${ch}" ${String(f.chapter) === String(ch) ? 'selected' : ''}>第${ch}章 · ${esc(chapterTitle(ch))}</option>`).join('');
     const kindChips = [['all', '全部'], ['core', '核心词'], ['term', '术语'], ['phrase', '短语']]
       .map(([k, label]) => `<button class="chip ${f.kind === k ? 'active' : ''}" type="button" data-action="set-kind" data-kind="${k}">${label}</button>`).join('');
-    const hasFilter = f.chapter !== 'all' || f.kind !== 'all' || f.query.trim();
+    const tierChips = [['all', '全部'], ['must', '必须背'], ['recognize', '只要认识']]
+      .map(([k, label]) => `<button class="chip tier-chip ${f.tier === k ? 'active' : ''}" type="button" data-action="set-tier" data-tier="${k}">${label}</button>`).join('');
+    const hasFilter = f.chapter !== 'all' || f.kind !== 'all' || (f.tier && f.tier !== 'all') || f.query.trim();
     app.innerHTML = `<main class="page library-page">
       <header class="topbar">
         <div>
           <div class="eyebrow">WORD LIBRARY</div>
           <h1 class="page-title">词库</h1>
-          <p class="page-sub">${META.total} 张词卡 · ${META.core} 个老师核心词 · ${META.term} 个术语 · ${META.phrase} 条短语</p>
+          <p class="page-sub">${META.total} 张词卡 · 必背 ${META.must} · 只要认识 ${META.recognize}<br>${META.core} 个老师核心词 · ${META.term} 个术语 · ${META.phrase} 条短语</p>
         </div>
       </header>
 
@@ -821,6 +928,7 @@
       </div>
 
       <div class="filter-row">${kindChips}</div>
+      <div class="filter-row">${tierChips}</div>
       <div class="filter-row filter-row-select">
         <select id="filter-chapter" aria-label="按章节筛选">
           <option value="all" ${f.chapter === 'all' ? 'selected' : ''}>全部章节</option>
@@ -900,10 +1008,12 @@
 
   function renderStats() {
     const c = counts();
+    const ms = mustStats();
+    const rs = recogStats();
     const chapters = chapterStats();
     const kinds = ['core', 'term', 'phrase'].map(kind => {
       const all = WORDS.filter(w => w.kind === kind);
-      const learned = all.filter(w => isSeen(w.id)).length;
+      const learned = all.filter(w => isTouched(w.id)).length;
       return { kind, total: all.length, learned };
     });
     const pct = c.total ? Math.round((c.seen / c.total) * 100) : 0;
@@ -924,6 +1034,24 @@
         <div class="stat-card"><span>已掌握</span><strong>${c.mastered}</strong><i>${masteredPct}%</i></div>
         <div class="stat-card"><span>错词</span><strong>${c.mistakes}</strong><i>当前错词</i></div>
         <div class="stat-card"><span>收藏</span><strong>${c.starred}</strong><i>已标星</i></div>
+      </section>
+
+      <section class="block">
+        <div class="block-head"><h2>复习轨道</h2><span class="muted">按考试要求分类</span></div>
+        <div class="track-stats-grid">
+          <button class="track-stat must" type="button" data-action="start-must-card">
+            <span class="track-badge must">必背</span>
+            <strong>${ms.seen} / ${ms.total}</strong>
+            <small>已学 · 已掌握 ${ms.mastered} 张<br>要会读、会认、会拼、会写</small>
+            <em>卡片背 →</em>
+          </button>
+          <button class="track-stat recog" type="button" data-action="start-recognize">
+            <span class="track-badge recog">只认</span>
+            <strong>${rs.seen} / ${rs.total}</strong>
+            <small>已认 · 待再认 ${rs.need} 张<br>看到英文能想起中文即可</small>
+            <em>快速认词 →</em>
+          </button>
+        </div>
       </section>
 
       <section class="block">
@@ -1158,13 +1286,70 @@
     </section>`;
   }
 
+  function recognitionHtml(s) {
+    const w = BY_ID.get(s.current.wordId);
+    const revealed = s.current.revealed;
+    return `<section class="study-body recognize-study">
+      <div class="study-meta">
+        <span class="pill">${esc(w.section)} · ${esc(w.section_title)}</span>
+        <span class="pill ghost">只要认识 · 不考拼写</span>
+      </div>
+
+      <article class="flashcard recognize-card ${revealed ? 'revealed' : ''}" ${revealed ? '' : 'data-action="recognize-reveal" role="button" tabindex="0" aria-label="看中文意思"'}>
+        <div class="flash-head">
+          <div>
+            <h1 class="flash-term">${esc(w.term)}</h1>
+            <div class="flash-pos">${esc(w.pos)}</div>
+          </div>
+          <button class="speak-btn" type="button" data-action="speak" data-text="${esc(w.term)}" aria-label="朗读 ${esc(w.term)}">${ICONS.speaker}</button>
+        </div>
+
+        ${revealed ? `
+          <div class="flash-back">
+            <div class="flash-meaning">${esc(w.meaning_zh)}</div>
+            ${w.definition_en || w.definition_zh ? `<div class="detail-block">
+              <div class="detail-label">英文释义</div>
+              ${w.definition_en ? `<p class="en-def">${esc(w.definition_en)}</p>` : ''}
+              ${w.definition_zh ? `<p class="zh-def">${esc(w.definition_zh)}</p>` : ''}
+            </div>` : ''}
+            <div class="flash-foot">
+              <span>PDF p.${w.page}</span>
+              <span>认识词 · 只需看到懂中文</span>
+            </div>
+          </div>` : `
+          <div class="flash-prompt">
+            <span class="prompt-orb">?</span>
+            <strong>看到这个词，能想起它的中文吗？</strong>
+            <span>只需认识，不考拼写</span>
+          </div>`}
+      </article>
+
+      ${revealed
+        ? `<div class="recog-actions">
+            <button class="btn ghost" type="button" data-action="recognize-rate" data-result="unknown">还是不认识</button>
+            <button class="btn primary" type="button" data-action="recognize-rate" data-result="known">认识了</button>
+          </div>`
+        : `<button class="btn primary wide reveal-btn" type="button" data-action="recognize-reveal">看中文意思 <span>空格</span></button>`}
+    </section>`;
+  }
+
   function resultHtml(s) {
     const total = s.queue.length;
     const scorePct = total ? Math.round((s.correct / total) * 100) : 0;
+    const isRecog = s.type === 'recognize';
     const isObjective = s.type === 'quiz' || s.type === 'spelling';
     const wrongList = (s.wrongIds || []).map(id => BY_ID.get(id)).filter(Boolean).slice(0, 8);
     const again = s.counts.again || 0, hard = s.counts.hard || 0, good = s.counts.good || 0, easy = s.counts.easy || 0;
-    const body = isObjective ? `
+    const body = isRecog ? `
+      <div class="result-score"><strong>${s.correct}</strong><span>/ ${total}</span></div>
+      <div class="result-pct">认识 ${s.correct} 张 · 仍需再认 ${s.wrong} 张</div>
+      ${wrongList.length ? `<div class="result-wrong">
+        <div class="detail-label">这些词还需要再认</div>
+        ${wrongList.map(w => `<button class="result-wrong-row" type="button" data-action="open-sheet" data-id="${esc(w.id)}">
+          <span><strong>${esc(w.term)}</strong><small>${esc(w.meaning_zh)}</small></span>${ICONS.chevron}
+        </button>`).join('')}
+      </div>` : `<div class="perfect-note">全部认识，这一轮完成。</div>`}
+    ` : isObjective ? `
       <div class="result-score"><strong>${s.correct}</strong><span>/ ${total}</span></div>
       <div class="result-pct">正确率 ${scorePct}%</div>
       ${wrongList.length ? `<div class="result-wrong">
@@ -1185,10 +1370,10 @@
 
     return `<section class="study-body result-study">
       <div class="result-mark">${ICONS.check}</div>
-      <h2 class="result-title">${isObjective ? '测验完成' : '本轮学习完成'}</h2>
+      <h2 class="result-title">${isRecog ? '认词完成' : isObjective ? '测验完成' : '本轮学习完成'}</h2>
       ${body}
       <div class="result-actions">
-        <button class="btn primary wide" type="button" data-action="retry-session">再来一轮</button>
+        <button class="btn primary wide" type="button" data-action="retry-session">${isRecog ? '再认一遍' : '再来一轮'}</button>
         <button class="btn soft wide" type="button" data-action="exit-study">返回首页</button>
       </div>
     </section>`;
@@ -1217,6 +1402,7 @@
     if (s.finished) body = resultHtml(s);
     else if (s.current.kind === 'quiz') body = quizHtml(s);
     else if (s.current.kind === 'spelling') body = spellingHtml(s);
+    else if (s.current.kind === 'recognize') body = recognitionHtml(s);
     else body = flashcardHtml(s);
     app.innerHTML = `<main class="study-shell">${studyTop(s)}${body}</main>`;
   }
@@ -1241,6 +1427,40 @@
     s.counts[labels[r]] = (s.counts[labels[r]] || 0) + 1;
     s.completedIds.push(id);
     scheduleFlashcard(id, r);
+    advanceSession();
+  }
+
+  function recognizeReveal() {
+    const s = store.session;
+    if (!s || s.finished || !s.current || s.current.kind !== 'recognize' || s.current.revealed) return;
+    s.current.revealed = true;
+    saveStore();
+    render();
+  }
+
+  function recognizeRate(result) {
+    const s = store.session;
+    if (!s || s.finished || !s.current || s.current.kind !== 'recognize') return;
+    if (!s.current.revealed || s.current.result) return;
+    if (result !== 'known' && result !== 'unknown') return;
+    const id = s.current.wordId;
+    const c = ensureCard(id);
+    const now = Date.now();
+    c.recogSeen = (c.recogSeen || 0) + 1;
+    c.recogLast = now;
+    c.recogLastResult = result;
+    if (result === 'known') {
+      c.recogKnown = (c.recogKnown || 0) + 1;
+      c.recogNeed = false;
+      s.correct += 1;
+    } else {
+      c.recogUnknown = (c.recogUnknown || 0) + 1;
+      c.recogNeed = true;
+      s.wrong += 1;
+      if (!s.wrongIds.includes(id)) s.wrongIds.push(id);
+    }
+    s.completedIds.push(id);
+    saveStore();
     advanceSession();
   }
 
@@ -1480,6 +1700,7 @@
           <div class="detail-block">
             <div class="detail-label">来源与状态</div>
             <div class="source-grid">
+              <span>分类</span><strong>${w.tier === 'must' ? '必背（要会拼）' : '只要认识（不考拼写）'}</strong>
               <span>PDF 页码</span><strong>p.${w.page}</strong>
               <span>章节</span><strong>${esc(w.section)} · ${esc(w.section_title)}</strong>
               <span>学习状态</span><strong>${statusLabel(w.id)}</strong>
@@ -1510,7 +1731,7 @@
       store.cards = {};
       store.session = null;
       saveStore();
-      ui.library = { query: '', kind: 'all', chapter: 'all' };
+      ui.library = { query: '', kind: 'all', tier: 'all', chapter: 'all' };
       ui.bookTab = 'wrong';
       closeSheet(false);
       goTab('home');
@@ -1569,6 +1790,25 @@
       case 'set-kind':
         ui.library.kind = el.dataset.kind || 'all';
         render();
+        break;
+      case 'set-tier':
+        ui.library.tier = el.dataset.tier || 'all';
+        render();
+        break;
+      case 'start-must-card':
+        startMustCard();
+        break;
+      case 'start-must-spell':
+        startMustSpell();
+        break;
+      case 'start-recognize':
+        startRecognition();
+        break;
+      case 'recognize-reveal':
+        recognizeReveal();
+        break;
+      case 'recognize-rate':
+        recognizeRate(el.dataset.result);
         break;
       case 'clear-search':
         ui.library.query = '';
@@ -1757,6 +1997,14 @@
       if (s.current.checked && event.key === 'Enter') {
         event.preventDefault();
         nextQuestion();
+      }
+    } else if (s.current.kind === 'recognize') {
+      if ((event.code === 'Space' || event.key === 'Enter') && !s.current.revealed) {
+        event.preventDefault();
+        recognizeReveal();
+      } else if (s.current.revealed && (event.key === '1' || event.key === '2')) {
+        event.preventDefault();
+        recognizeRate(event.key === '1' ? 'unknown' : 'known');
       }
     }
   });
